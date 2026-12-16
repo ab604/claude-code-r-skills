@@ -71,10 +71,10 @@ if (condition) {
 # Pipe formatting
 data |>
   filter(year >= 2020) |>
-  group_by(category) |>
   summarise(
     mean_value = mean(value),
-    count = n()
+    count = n(),
+    .by = category
   )
 ```
 

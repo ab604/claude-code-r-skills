@@ -37,7 +37,7 @@ library(bench)
 bench::mark(
   current = current_approach(data),
   vectorized = vectorized_approach(data),
-  parallel = map(data, in_parallel(func))
+  parallel = map(data, in_parallel(\(x) func(x), func = func))
 )
 
 # 4. Consider tool trade-offs based on bottleneck type
@@ -60,16 +60,21 @@ bench::mark(
 # - Operations requiring shared state
 # - Small datasets
 
-# Example decision point:
+# Example decision point (needs mirai::daemons(4) first, or it runs sequentially):
 expensive_func <- function(x) Sys.sleep(0.1) # 100ms per call
 fast_func <- function(x) x^2                 # microseconds per call
 
-# Good for parallel
-map(1:100, in_parallel(expensive_func))  # ~10s -> ~2.5s on 4 cores
+# Good for parallel: per-iteration cost dwarfs the overhead
+map(1:100, in_parallel(\(x) expensive_func(x), expensive_func = expensive_func))
 
-# Bad for parallel (overhead > benefit)
-map(1:100, in_parallel(fast_func))       # 100us -> 50ms (500x slower!)
+# Bad for parallel: overhead exceeds the work, so it gets slower
+map(1:100, in_parallel(\(x) fast_func(x), fast_func = fast_func))
 ```
+
+purrr's docs put the break-even at roughly 100 µs to 1 ms per iteration.
+Benchmark on your own machine rather than assuming a speed-up. See the
+tidyverse-patterns skill for the `in_parallel()` rules (fresh function,
+`pkg::fn()` calls, locals passed through `...`).
 
 #### vctrs Backend Tools
 
@@ -106,6 +111,14 @@ robust_combine <- function(x, y) vec_c(x, y)      # Safer, slight overhead
 # - Complex joins and window functions
 # - Team familiarity with tidyverse
 # - Moderate sized data (<100MB)
+
+# Use duckplyr / duckdb / arrow when:
+# - Data is larger than memory, or lives in Parquet/CSV files
+# - You want to keep dplyr syntax but get a columnar query engine
+#   (duckplyr is a drop-in dplyr backend; unsupported verbs fall back to dplyr)
+duckplyr::read_parquet_duckdb("data/*.parquet") |>
+  summarise(mean_value = mean(value), .by = group) |>
+  collect()
 
 # Use base R when:
 # - No dependencies allowed

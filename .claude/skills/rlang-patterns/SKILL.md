@@ -243,20 +243,23 @@ eval(parse(text = code))  # Dangerous!
 # Avoid - get() in data mask (name collisions)
 with(mtcars, mean(get(var)))  # Collision-prone
 
-# Good - Explicit injection or .data
-with(mtcars, mean(!!sym(var)))  # Safe
-# or
-mtcars |> summarise(mean(.data[[var]]))  # Even safer
+# Good - .data pronoun in tidy eval, or plain [[ ]] in base R
+mtcars |> summarise(mean(.data[[var]]))
+mean(mtcars[[var]])
+
+# Note: !! only works inside functions that support tidy eval (dplyr, tidyr,
+# rlang). Base functions like with() see !!x as double negation and fail.
 ```
 
 ### Common Mistakes
 
 ```r
-# Don't use {{ }} on non-arguments
-my_func <- function(x) {
-  x <- force(x)  # x is now a value, not an argument
-  quo(mean({{ x }}))  # Wrong! Captures value, not expression
+# Don't use {{ }} after evaluating the argument
+my_func <- function(data, x) {
+  if (is.null(x)) stop("x required")  # evaluates x: errors for a column name
+  data |> summarise(mean({{ x }}))
 }
+# Check arguments with rlang::quo_is_null(enquo(x)) instead
 
 # Don't mix injection styles unnecessarily
 # Pick one approach and stick with it:
@@ -277,11 +280,9 @@ my_func <- function(data, var) {
 # In DESCRIPTION:
 Imports: rlang
 
-# In NAMESPACE, import specific functions:
-importFrom(rlang, enquo, enquos, expr, !!!, :=)
-
-# Or import key functions:
-#' @importFrom rlang := enquo enquos
+# Import what you use via roxygen2. `!!` and `!!!` are syntax, not functions:
+# never import them. `:=` and the .data/.env pronouns do need importing.
+#' @importFrom rlang := .data .env enquo enquos
 ```
 
 ### Documentation Tags

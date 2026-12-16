@@ -196,7 +196,7 @@ claude-research → /plan → claude-dev → /tdd → implement → /verify → 
 
 ## Features
 
-### Skills (8 public + 1 local)
+### Skills
 
 | Skill | Description |
 |--------------------------|----------------------------------------------|
@@ -206,14 +206,9 @@ claude-research → /plan → claude-dev → /tdd → implement → /verify → 
 | **r-style-guide** | Naming, spacing, function design |
 | **r-oop** | S7, S3, S4, vctrs decision guide |
 | **r-package-development** | Dependencies, API design, testing |
-| **r-bayes** | brms, DAG validation, multilevel models, marginaleffects |
+| **r-bayes** | brms with the [stanli](https://github.com/seantalts/stanli) Stan backend (no C++ toolchain), DAG checks, multilevel models, marginaleffects |
+| **r-machine-learning** | XGBoost, LightGBM, CatBoost, Elastic Net, Extra Trees, ridge stacking, leakage-safe grouped CV |
 | **tdd-workflow** | Test-driven development with testthat |
-
-*Local-only (not in public repo):*
-
-| Skill                  | Description                                        |
-|-----------------------|-------------------------------------------------|
-| **r-machine-learning** | XGBoost, LightGBM, CatBoost, Elastic Net, ExtraTrees, ridge stacking, stratified CV — updated 2026-02-20 |
 
 ### Commands
 
@@ -409,6 +404,7 @@ claude-code-r-skills/
 │       ├── r-oop/
 │       ├── r-package-development/
 │       ├── r-bayes/
+│       ├── r-machine-learning/
 │       └── tdd-workflow/
 ├── hooks/
 │   └── hooks.json                   # Plugin hooks (bundled with plugin)
@@ -431,7 +427,7 @@ claude-code-r-skills/
     └── code-reviewer.md
 ```
 
-Note: `r-machine-learning` skill is local-only and not included in the public repository. Updated 2026-02-20 based on the WARND competition final model (4-model ridge stacked ensemble: XGBoost, Elastic Net, CatBoost, ExtraTrees; OOF AUC 0.8187). Key additions: Elastic Net and ExtraTrees patterns, stratified participant-level CV, expanded temporal feature engineering, ridge meta-learner stacking, and model selection guidance including documented TabNet failure.
+Note: the `r-machine-learning` skill grew out of a competition ensemble (ridge-stacked XGBoost, Elastic Net, CatBoost and Extra Trees on longitudinal data). Before release it was generalised and audited for leakage: subject-level stratified folds, early stopping on an inner validation split rather than the test fold, past-only longitudinal features, and an out-of-sample estimate for the stack itself.
 
 ## Core Principles
 

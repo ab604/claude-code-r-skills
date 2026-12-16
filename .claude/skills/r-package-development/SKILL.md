@@ -65,7 +65,7 @@ Suggests:
     knitr,
     rmarkdown
 
-# Enhanced functionality (optional but loaded if available)
+# Packages yours provides methods for (informational; nothing is loaded)
 Enhances:
     data.table
 ```
@@ -114,7 +114,7 @@ user_function <- function(x, threshold = 0.5) {
 }
 
 # Internal functions - minimal validation
-.internal_function <- function(x, threshold) {
+internal_function <- function(x, threshold) {
   # Assume inputs are valid (document assumptions)
   # Only check critical invariants
   # ... function body
@@ -132,15 +132,16 @@ safe_function <- function(x, y) {
 
 ```r
 # Good error messages - specific and actionable
+# Bullets go in ONE character vector: a second argument is silently dropped
 if (length(x) == 0) {
-  cli::cli_abort(
+  cli::cli_abort(c(
     "Input {.arg x} cannot be empty.",
     "i" = "Provide a non-empty vector."
-  )
+  ))
 }
 
 # Include function name in errors
-validate_input <- function(x, call = caller_env()) {
+validate_input <- function(x, call = rlang::caller_env()) {
   if (!is.numeric(x)) {
     cli::cli_abort("Input must be numeric", call = call)
   }
@@ -155,7 +156,7 @@ validate_input <- function(x, call = caller_env()) {
 
 ```r
 # Custom error classes for programmatic handling
-my_error <- function(message, ..., call = caller_env()) {
+my_error <- function(message, ..., call = rlang::caller_env()) {
   cli::cli_abort(
     message,
     ...,
@@ -165,7 +166,7 @@ my_error <- function(message, ..., call = caller_env()) {
 }
 
 # Specific error types
-validation_error <- function(message, ..., call = caller_env()) {
+validation_error <- function(message, ..., call = rlang::caller_env()) {
   cli::cli_abort(
     message,
     ...,
@@ -205,14 +206,15 @@ process_data <- function(.data, ...) {
 # - Would clutter user-facing API
 
 # Example: helper functions (no @export)
-.validate_input <- function(x, y) {
+validate_input <- function(x, y) {
   # Minimal documentation
   # Can change without breaking users
   # Assume inputs are pre-validated
 }
 
-# Naming convention: prefix with . for internal functions
-.compute_metrics <- function(data) { ... }
+# No special prefix needed: not exporting is what makes it internal.
+# (A leading . hides it from ls() and is easy to confuse with S3 methods.)
+compute_metrics <- function(data) { ... }
 ```
 
 ## Testing and Documentation Strategy
@@ -263,7 +265,7 @@ test_that("summary output is correct", {
 })
 
 # For error messages
-test_that("errors are informative",
+test_that("errors are informative", {
   expect_snapshot(my_function(bad_input), error = TRUE)
 })
 ```
