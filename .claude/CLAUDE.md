@@ -13,7 +13,7 @@
 
 ## Package and Environment Management
 
-For R packages use pak and for R environments use renv
+R-only projects: pak to install, renv to lock. Python-only projects: uv. Projects that mix languages or need command-line tools: pixi. Make runs each step as one script that passes files (Parquet) to the next. See [project-environments](skills/project-environments/SKILL.md).
 
 ## R Development Skills
 
@@ -27,6 +27,7 @@ For detailed guidance on specific topics, refer to these skill files:
 | **Style Guide** | [r-style-guide](skills/r-style-guide/SKILL.md) | Naming, spacing, function design |
 | **OOP Systems** | [r-oop](skills/r-oop/SKILL.md) | S7, S3, S4, vctrs decision guide |
 | **Package Development** | [r-package-development](skills/r-package-development/SKILL.md) | Dependencies, API design, testing |
+| **Environments** | [project-environments](skills/project-environments/SKILL.md) | pak/renv, uv, pixi, Make glue, cross-language data |
 | **Bayesian Inference** | [r-bayes](skills/r-bayes/SKILL.md) | brms + stanli backend, DAG checks, multilevel models, marginaleffects |
 | **Machine Learning** | [r-machine-learning](skills/r-machine-learning/SKILL.md) | Boosting, glmnet, stacking, leakage-safe grouped CV |
 
