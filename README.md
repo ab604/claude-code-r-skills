@@ -1,8 +1,33 @@
 # Claude Code R Skills
 
+## What This Is
+
+A set of skills that teach an AI coding agent how to write R for scientific
+work: modern tidyverse and rlang patterns, testing, package development,
+Bayesian and machine-learning models, and reproducible project environments.
+Each skill is a plain Markdown file in the open Agent Skills format, so it
+works with any agent that supports skills, including Claude Code, OpenAI Codex
+and Moonshot's Kimi Code. The collection began when Claude Code was the only
+agent with skills, which is why the repository is named after it.
+
+## Why It Is Set Up This Way
+
+This repository and its companion,
+[python-skills](https://github.com/ab604/python-skills), are two halves of one
+set-up: they are designed to work together, so a single analysis can mix R and
+Python steps. Each language keeps the tool that installs its packages best: pak
+with renv for R, and uv for Python. When a project needs both languages, or
+command-line tools such as samtools, pixi puts everything into a single
+environment described by one lockfile. The analysis is then run from the command
+line and orchestrated by a Makefile: each step is a script that reads files and
+writes files, so an R step and a Python step can follow each other without
+either needing to know how the other works.
+
+---
+
 *Version 1.2.5 | Last updated: 2026-09-17*
 
-A curated collection of Claude Code configurations for modern R use. These skills, rules, commands, and agents help Claude Code understand R best practices and generate idiomatic, high-quality R code. Additionally the rules and commands help with efficient token usage and enforce constraints, and agents can perform specific tasks. Obviously you can fork and adapt any of these to your case-use.
+A curated collection of skills and configurations for modern R use. The skills help any coding agent understand R best practices and generate idiomatic, high-quality R code. The rules, commands, agents and hooks are Claude Code configurations: the rules and commands help with efficient token usage and enforce constraints, and agents can perform specific tasks. Obviously you can fork and adapt any of these to your case-use.
 
 I use Positron, but if you are a VSCode user there is also a plugin for R language server for code intelligence.
 
@@ -11,6 +36,8 @@ To try and pre-empt some of the issues with LLMs being reinforced to please the 
 ## Table of Contents
 
 -   [Acknowledgments](#acknowledgments)
+-   [What This Is](#what-this-is)
+-   [Why It Is Set Up This Way](#why-it-is-set-up-this-way)
 -   [Overview](#overview)
 -   [Understanding Feature Types](#understanding-feature-types)
     -   [Skills](#skills)
@@ -23,7 +50,8 @@ To try and pre-empt some of the issues with LLMs being reinforced to please the 
 -   [Installation](#installation)
     -   [Option 1: Plugin Marketplace](#option-1-plugin-marketplace-recommended)
     -   [Option 2: Copy to your project](#option-2-copy-to-your-project)
-    -   [Option 3: Copy to user configuration](#option-3-copy-to-user-configuration)
+    -   [Option 3: Other agents](#option-3-other-agents-openai-codex-kimi-code-and-others)
+    -   [Option 4: Copy to user configuration](#option-4-copy-to-user-configuration)
 -   [Quick Reference](#quick-reference)
     -   [Essential Modern R Patterns](#essential-modern-r-patterns)
     -   [Key Anti-Patterns to Avoid](#key-anti-patterns-to-avoid)
@@ -206,6 +234,7 @@ claude-research → /plan → claude-dev → /tdd → implement → /verify → 
 | **r-style-guide** | Naming, spacing, function design |
 | **r-oop** | S7, S3, S4, vctrs decision guide |
 | **r-package-development** | Dependencies, API design, testing |
+| **project-environments** | pak/renv, uv, pixi; Make as glue; passing data between R and Python (shared with [python-skills](https://github.com/ab604/python-skills)) |
 | **r-bayes** | brms with the [stanli](https://github.com/seantalts/stanli) Stan backend (no C++ toolchain), DAG checks, multilevel models, marginaleffects |
 | **r-machine-learning** | XGBoost, LightGBM, CatBoost, Elastic Net, Extra Trees, ridge stacking, leakage-safe grouped CV |
 | **tdd-workflow** | Test-driven development with testthat |
@@ -315,7 +344,23 @@ cp -r claude-code-r-skills/agents/ /path/to/your/project/
 cp -r claude-code-r-skills/contexts/ /path/to/your/project/
 ```
 
-### Option 3: Copy to user configuration
+### Option 3: Other agents (OpenAI Codex, Kimi Code, and others)
+
+The skills are plain `SKILL.md` folders, so any agent that supports the
+[Agent Skills](https://agentskills.io) format can use them. Codex and Kimi
+Code both read project skills from `.agents/skills/`:
+
+```bash
+mkdir -p /path/to/project/.agents/skills
+cp -r claude-code-r-skills/.claude/skills/* /path/to/project/.agents/skills/
+```
+
+Each agent's documentation lists its user-level skills folder. The commands,
+agents, hooks and contexts are Claude Code features and are not used by other
+agents; the rules can be copied into another agent's instructions file
+(for example `AGENTS.md`).
+
+### Option 4: Copy to user configuration
 
 ``` bash
 # Create directories if they don't exist, then copy
@@ -397,6 +442,7 @@ claude-code-r-skills/
 │   │       ├── doc-blocker.js       # Warn about random .md file creation
 │   │       └── git-push-warn.js     # Warn before git push
 │   └── skills/
+│       ├── project-environments/
 │       ├── tidyverse-patterns/
 │       ├── rlang-patterns/
 │       ├── r-performance/
@@ -462,9 +508,16 @@ claude-review      # Restart in audit mode if needed
 
 ## Environment Management
 
--   **R packages**: Use `pak` for installation
--   **R environments**: Use `renv` for project isolation
--   **Python**: Use `uv` for Python environments (if needed)
+| Project | Use | Run steps with |
+|---------|-----|----------------|
+| R only | pak (installs) + renv (lockfile) | `Rscript` |
+| Python only | uv | `uv run --frozen` |
+| R + Python, or command-line tools | pixi | `pixi run --frozen` |
+
+In a pixi project, R packages come from conda-forge and bioconda (`r-dplyr`,
+`bioconductor-deseq2`) rather than CRAN. Packages with no conda build, such as
+stanli, are installed by pak from a pixi task. Details, gotchas and measured
+install times are in the `project-environments` skill.
 
 ## Token Optimization
 
