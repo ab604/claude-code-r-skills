@@ -102,8 +102,7 @@ tidylog::inner_join(x, y, by = join_by(id))
 # Function arguments - embrace with {{}}
 my_summary <- function(data, group_var, summary_var) {
   data |>
-    group_by({{ group_var }}) |>
-    summarise(mean_val = mean({{ summary_var }}))
+    summarise(mean_val = mean({{ summary_var }}), .by = {{ group_var }})
 }
 
 # Character vectors - use .data[[]]
@@ -166,11 +165,15 @@ filter(data, !(value < 0))       # drops rows where value is NA — silent!
 # Good - filter_out() passes NAs through safely
 filter_out(data, value < 0)      # rows where value is NA are kept
 
-# Good - when_any() for OR across columns (dplyr 1.2+)
-filter(data, when_any(x, y, z, \(col) col > 0))  # any column > 0
+# Good - when_any() combines logical conditions with OR (dplyr 1.2+)
+filter(data, when_any(x > 0, y > 0, z > 0))       # any condition true
 
-# Good - when_all() for AND across columns
-filter(data, when_all(x, y, z, \(col) !is.na(col)))  # no NAs in any
+# Good - when_all() combines logical conditions with AND
+filter(data, when_all(!is.na(x), !is.na(y)))      # all conditions true
+
+# Good - if_any()/if_all() apply ONE function across a column selection
+filter(data, if_any(c(x, y, z), \(col) col > 0))  # any column > 0
+filter(data, if_all(starts_with("score"), \(col) !is.na(col)))
 
 # Avoid - verbose base patterns
 filter(data, !(value < 0) | is.na(value))   # workaround, not idiomatic
@@ -234,19 +237,29 @@ summaries <- data_list |>
   map(\(df) get_summary_stats(df)) |>
   list_cbind()  # Replaces map_dfc()
 
-# Side effects with walk()
-plots <- walk2(data_list, plot_names, \(df, name) {
+# Side effects with walk() (returns its input invisibly; don't assign it)
+walk2(data_list, plot_names, \(df, name) {
   p <- ggplot(df, aes(x, y)) + geom_point()
   ggsave(name, p)
 })
 
-# Parallel processing (purrr 1.1.0+)
-library(mirai)
-daemons(4)
+# Parallel processing (purrr 1.1.0+, needs mirai and carrier)
+mirai::daemons(4)  # without daemons, in_parallel() runs sequentially
 results <- large_datasets |>
-  map(in_parallel(expensive_computation))
-daemons(0)
+  map(in_parallel(
+    \(df) expensive_computation(df, threshold),  # define the function fresh here
+    expensive_computation = expensive_computation, # pass every local object...
+    threshold = threshold                          # ...it depends on via `...`
+  ))
+mirai::daemons(0)
 ```
+
+`in_parallel()` serialises the function to worker processes, which cannot see
+your workspace. Inside it, call package functions with `pkg::fn()` and pass
+local functions and data through `...`. `in_parallel(my_fun)` with a
+pre-existing function name does not work: wrap it as `\(x) my_fun(x)` and
+pass `my_fun = my_fun`. Parallelism pays off only when each iteration takes
+more than roughly 100 µs to 1 ms (purrr docs).
 
 ## String Manipulation with stringr
 
@@ -326,9 +339,10 @@ inner_join(x, y, by = c("a" = "b"))
 # Avoid - Implicit type conversion
 sapply()  # Use map_*() instead
 
-# Avoid - String manipulation in data masking
+# Avoid - building names with paste0() and !!
 mutate(data, !!paste0("new_", var) := value)
-# Use across() or other approaches instead
+# Use glue-style name injection instead
+mutate(data, "new_{var}" := value)
 ```
 
 ### Performance Anti-Patterns

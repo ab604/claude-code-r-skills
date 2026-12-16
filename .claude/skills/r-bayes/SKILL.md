@@ -1,19 +1,61 @@
 ---
 name: r-bayes
-description: Patterns for Bayesian inference in R using brms, including multilevel models, DAG validation, and marginal effects. Use when performing Bayesian analysis.
+description: Patterns for Bayesian inference in R using brms with the stanli Stan backend, including multilevel models, DAG validation, and marginal effects. Use when performing Bayesian analysis.
 ---
 
 ## Core Packages
 
 ```r
 library(brms)
-library(cmdstanr)
 library(dagitty)
 library(ggdag)
 library(marginaleffects)
 library(tidybayes)
 library(bayesplot)
 ```
+
+## Stan Backend: stanli
+
+Use [stanli](https://github.com/seantalts/stanli) as the Stan backend, not
+cmdstanr or rstan. stanli interprets Stan models over precompiled stan-math
+kernels, so there is **no C++ toolchain and no compile step**: a brms model is
+ready to sample in milliseconds instead of minutes.
+
+```r
+# Once per machine (stanli is on R-universe, not CRAN)
+install.packages("stanli", repos = c("https://seantalts.r-universe.dev",
+                                     "https://cloud.r-project.org"))
+stanli::stanli_install()  # downloads the runtime (~30 MB); rerun after upgrading stanli
+stanli::stanli_available()  # TRUE when ready
+```
+
+- brms >= 2.24 supports it natively: `brm(..., backend = "stanli")`
+- Set it once per project with `options(brms.backend = "stanli")`
+- `update()`, `loo()`, `pp_check()`, `prior_draws()` and `file =` caching all work
+
+Raw Stan models (outside brms):
+
+```r
+library(stanli)
+m <- stanli_model(file = "model.stan", data = stan_data)
+fit <- sample_model(m, chains = 4, seed = 1)
+summary(fit)          # stansummary-style table: R-hat, bulk/tail ESS, MCSE
+stanli_diagnose(fit)  # divergences, treedepth, E-BFMI, R-hat, ESS
+draws <- as_draws_array(fit)  # posterior::draws_array for bayesplot/tidybayes
+
+# Porting existing cmdstanr code: same arguments, same $draws()/$summary()
+fit <- cstan_model(code)$sample(data = stan_data, chains = 4, seed = 1)
+```
+
+Limits to know (from the stanli README):
+
+- `optimize_model()` and `laplace_model()` always include the Jacobian;
+  CmdStan's penalized-MLE `optimize` default is not available
+- `pathfinder_model()` is single-path only
+- Standalone generated quantities over an earlier fit are not available
+- Approximations (ADVI, Pathfinder, Laplace) are not checked against the
+  posterior: compare with `sample_model()` before relying on one
+- Models compiled inside other packages (rstanarm, prophet) do not use stanli
 
 ## Directed Acyclic Graphs (DAGs)
 
@@ -43,29 +85,41 @@ dag {
 ### Identify Adjustment Sets
 
 ```r
+# Names must match DAG nodes exactly
 # For direct effect
-adjustmentSets(dag, exposure = "treatment", outcome = "outcome", effect = "direct")
+adjustmentSets(dag, exposure = "exposure", outcome = "outcome", effect = "direct")
 
 # For total effect
-adjustmentSets(dag, exposure = "treatment", outcome = "outcome", effect = "total")
+adjustmentSets(dag, exposure = "exposure", outcome = "outcome", effect = "total")
 ```
 
-### Validate DAG Against Data
+### Check DAG Against Data
+
+A DAG cannot be confirmed by data, only contradicted. Each implied conditional
+independence is a testable prediction; look for predictions the data clearly
+violate.
 
 ```r
-# Get implied conditional independencies
+# Implied conditional independencies (the DAG's testable predictions)
 implied_cis <- impliedConditionalIndependencies(dag)
 
-# Test against data
+# Choose the test type to match the data:
+#   "cis"       linear-Gaussian (continuous variables)
+#   "cis.loess" nonparametric, continuous with nonlinear relations
+#   "cis.chisq" categorical variables
 ci_results <- localTests(dag, data = analysis_data, type = "cis")
 
-# Assess validation
-ci_df <- as.data.frame(ci_results)
-ci_df$independent <- ci_df$p.value > 0.05
-pct_supported <- 100 * mean(ci_df$independent, na.rm = TRUE)
+# Read the estimates and intervals, not a pass/fail count of p-values:
+# a CI that excludes zero with a non-trivial estimate is evidence against the DAG
+ci_results |>
+  tibble::rownames_to_column("implication") |>
+  dplyr::arrange(dplyr::desc(abs(estimate)))
 
-cat(sprintf("DAG support: %.1f%% of implied CIs hold\n", pct_supported))
+plotLocalTestResults(ci_results)
 ```
+
+Do not summarise this as "% of CIs with p > 0.05": failing to reject is not
+support, and the share depends on sample size as much as on the DAG.
 
 ### Visualize DAG
 
@@ -85,7 +139,7 @@ ggplot(dag_tidy, aes(x = x, y = y, xend = xend, yend = yend)) +
 ### Standard Configuration
 
 ```r
-options(mc.cores = 4)
+options(mc.cores = 4, brms.backend = "stanli")
 
 # Standard brms model call
 model <- brm(
@@ -103,8 +157,8 @@ model <- brm(
     max_treedepth = 15
   ),
   seed = 123,  # Set seed for reproducibility
-  backend = "cmdstanr",
-  file = "models/model_name",         # Cache compiled model
+  backend = "stanli",                 # No C++ toolchain or compile step
+  file = "models/model_name",         # Cache the fitted model
   file_refit = "on_change"            # Only refit if formula/data change
 )
 ```
@@ -173,7 +227,6 @@ For longitudinal data, separate between-person and within-person effects:
 ```r
 # Create person-centered variables
 model_data <- data |>
-  group_by(participant_id) |>
   mutate(
     # Between-person means (stable trait)
     predictor_mean = mean(predictor, na.rm = TRUE),
@@ -182,9 +235,9 @@ model_data <- data |>
     predictor_dev = predictor - predictor_mean,
 
     # Volatility (person-level SD)
-    predictor_sd = sd(predictor, na.rm = TRUE)
+    predictor_sd = sd(predictor, na.rm = TRUE),
+    .by = participant_id
   ) |>
-  ungroup() |>
   # Standardize
   mutate(
     predictor_mean_z = scale(predictor_mean)[, 1],
@@ -204,14 +257,12 @@ model <- brm(
 ```r
 # Create lagged predictors within person
 model_data <- data |>
-  group_by(participant_id) |>
-  arrange(time) |>
   mutate(
     # Lagged values (from previous timepoint)
     predictor_lag = lag(predictor, order_by = time),
-    predictor_dev_lag = lag(predictor_dev, order_by = time)
-  ) |>
-  ungroup()
+    predictor_dev_lag = lag(predictor_dev, order_by = time),
+    .by = participant_id
+  )
 
 # Test if t-1 predicts outcome at t (establishes temporal precedence)
 model_lagged <- brm(
@@ -296,7 +347,7 @@ print(ame)
 
 ```r
 # Predictions at low (-1 SD), mean (0), and high (+1 SD)
-predictions <- predictions(
+preds <- predictions(
   model,
   newdata = datagrid(
     model = model,
@@ -306,7 +357,7 @@ predictions <- predictions(
   re_formula = NA  # Population-level (ignore random effects)
 )
 
-as.data.frame(predictions) |>
+as.data.frame(preds) |>
   select(predictor_z, estimate, conf.low, conf.high)
 ```
 
@@ -368,12 +419,23 @@ pp_check(model, type = "stat_2d", stat = c("mean", "sd"))
 ### Prior-Posterior Comparison
 
 ```r
-# Requires sample_prior = "yes" in brm()
+# Which priors were used
 prior_summary(model)
 
-# Plot prior vs posterior
-mcmc_areas(model, pars = "b_predictor_z", prob = 0.95)
+# Requires sample_prior = "yes" in brm(). prior_draws() columns are named by
+# class (e.g. "b", "Intercept", "sd_group"), not by coefficient
+prior_vs_post <- bind_rows(
+  tibble(value = prior_draws(model)$b, source = "prior"),
+  tibble(value = as_draws_df(model)$b_predictor_z, source = "posterior")
+)
+
+ggplot(prior_vs_post, aes(x = value, fill = source)) +
+  geom_density(alpha = 0.5) +
+  labs(x = "b_predictor_z", y = NULL)
 ```
+
+If the posterior looks like the prior, the data say little about that
+parameter: report that, rather than the posterior as a finding.
 
 ## tidybayes for Posterior Manipulation
 
@@ -401,14 +463,15 @@ draws |>
 ## Workflow Summary
 
 1. **Define causal DAG** with dagitty
-2. **Validate DAG** against data with `localTests()`
+2. **Check DAG** against data with `localTests()` (look for contradictions)
 3. **Identify adjustment sets** for target effects
 4. **Specify priors** based on domain knowledge
-5. **Fit brms model** with random effects for nested data
-6. **Check diagnostics** (convergence, PPCs)
-7. **Extract posteriors** for inference
-8. **Compute marginal effects** on interpretable scale
-9. **Visualize** effects with uncertainty
+5. **Prior predictive check** (`sample_prior = "only"`, then `pp_check()`)
+6. **Fit brms model** with random effects for nested data, `backend = "stanli"`
+7. **Check diagnostics** (convergence, PPCs)
+8. **Extract posteriors** for inference
+9. **Compute marginal effects** on interpretable scale
+10. **Visualize** effects with uncertainty
 
 ## Anti-Patterns to Avoid
 

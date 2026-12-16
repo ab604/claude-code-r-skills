@@ -8,7 +8,7 @@
 2. **Profile before optimizing** - Use profvis and bench to identify real bottlenecks
 3. **Write readable code first** - Optimize only when necessary and after profiling
 4. **Follow tidyverse style guide** - Consistent naming, spacing, and structure
-5. **Bayesian Inference** - Use brms and marginaleffects
+5. **Bayesian Inference** - Use brms (with the stanli backend) and marginaleffects
 6. **Scientific reasoning** - We test hypotheses; we never prove them. Always reason from evidence, maintain healthy scepticism, quantify both certainty and uncertainty explicitly (Bayesian), and never tell the user what you think they want to hear at the expense of accuracy.
 
 ## Package and Environment Management
@@ -27,8 +27,8 @@ For detailed guidance on specific topics, refer to these skill files:
 | **Style Guide** | [r-style-guide](skills/r-style-guide/SKILL.md) | Naming, spacing, function design |
 | **OOP Systems** | [r-oop](skills/r-oop/SKILL.md) | S7, S3, S4, vctrs decision guide |
 | **Package Development** | [r-package-development](skills/r-package-development/SKILL.md) | Dependencies, API design, testing |
-| **Bayesian Inference** | [r-bayes](skills/r-bayes/SKILL.md) | brms, DAG validation, multilevel models, marginaleffects |
-| **Machine Learning** | [r-machine-learning](skills/r-machine-learning/SKILL.md) | XGBoost, LightGBM, CatBoost, TabNet, ensembles, CV |
+| **Bayesian Inference** | [r-bayes](skills/r-bayes/SKILL.md) | brms + stanli backend, DAG checks, multilevel models, marginaleffects |
+| **Machine Learning** | [r-machine-learning](skills/r-machine-learning/SKILL.md) | Boosting, glmnet, stacking, leakage-safe grouped CV |
 
 ## Quick Reference
 

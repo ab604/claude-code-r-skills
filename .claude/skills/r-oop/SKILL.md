@@ -92,8 +92,8 @@ Use S4 when:
 | **Method discovery** | Hard to find methods | Clear method printing | Developer experience matters |
 | **Multiple dispatch** | Limited (base generics) | Full multiple dispatch | Complex method dispatch needed |
 | **Inheritance** | Informal, `NextMethod()` | Explicit `super()` | Predictable inheritance needed |
-| **Migration cost** | - | Low (1-2 hours) | Want better structure |
-| **Performance** | Fastest | ~Same as S3 | Performance difference negligible |
+| **Migration cost** | - | Depends on class count and method surface | Want better structure |
+| **Performance** | Fastest dispatch | Slower dispatch than S3 | Dispatch is not in a hot loop |
 | **Compatibility** | Full S3 | Full S3 + S7 | Need both old and new patterns |
 
 ## Practical Guidelines
@@ -119,8 +119,8 @@ Child <- new_class("Child", parent = Parent)
 ### Choose vctrs when you need
 
 ```r
-# Vector-like behavior in data frames
-percent <- new_vctr(0.5, class = "percentage")
+# Vector-like behavior in data frames (helper defined in r-performance skill)
+percent <- function(x = double()) new_vctr(vec_cast(x, double()), class = "pkg_percent")
 data.frame(x = 1:3, pct = percent(c(0.1, 0.2, 0.3)))  # works seamlessly
 
 # Type-stable operations
@@ -245,10 +245,25 @@ Employee <- new_class("Employee",
 
 # Override method
 method(greet, Employee) <- function(x) {
-  super(x, Person)@greet()  # Call parent method
+  greet(super(x, to = Person))  # Call the parent method via super()
   cat("I work at", x@company, "\n")
 }
 ```
+
+### S7 in a Package
+
+Methods registered on generics from other packages (including base S3
+generics such as `print`) are only active if the package registers them on load:
+
+```r
+# R/zzz.R
+.onLoad <- function(...) {
+  S7::methods_register()
+}
+```
+
+Add `S7` to `Imports`. Without this call, methods for external generics
+work interactively under `devtools::load_all()` but silently vanish for users.
 
 ### S7 Multiple Dispatch
 
@@ -268,7 +283,7 @@ method(combine, list(Person, class_character)) <- function(x, y) {
 
 ## Migration Strategy
 
-1. **S3 -> S7**: Usually 1-2 hours work, keeps full compatibility
+1. **S3 -> S7**: Incremental; S7 objects are also S3 objects, so existing S3 methods keep working
 2. **S4 -> S7**: More complex, evaluate if S4 features are actually needed
 3. **Base R -> vctrs**: For vector-like classes, significant benefits
 4. **Combining approaches**: S7 classes can use vctrs principles internally
