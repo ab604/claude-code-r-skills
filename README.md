@@ -25,7 +25,7 @@ either needing to know how the other works.
 
 ---
 
-*Version 1.3.0 | Last updated: 2026-12-16*
+*Version 1.3.1 | Last updated: 2026-12-16*
 
 A curated collection of skills and configurations for modern R use. The skills help any coding agent understand R best practices and generate idiomatic, high-quality R code. The rules, commands, agents and hooks are Claude Code configurations: the rules and commands help with efficient token usage and enforce constraints, and agents can perform specific tasks. Obviously you can fork and adapt any of these to your case-use.
 
@@ -238,6 +238,8 @@ claude-research → /plan → claude-dev → /tdd → implement → /verify → 
 | **r-bayes** | brms with the [stanli](https://github.com/seantalts/stanli) Stan backend (no C++ toolchain), DAG checks, multilevel models, marginaleffects |
 | **r-machine-learning** | XGBoost, LightGBM, CatBoost, Elastic Net, Extra Trees, ridge stacking, leakage-safe grouped CV |
 | **tdd-workflow** | Test-driven development with testthat |
+
+`project-environments` is maintained in python-skills; this repository carries an identical copy. To update it, run `scripts/sync-shared-skills.sh`. A weekly GitHub check fails if the copies differ.
 
 ### Commands
 
@@ -454,6 +456,10 @@ claude-code-r-skills/
 │       └── tdd-workflow/
 ├── hooks/
 │   └── hooks.json                   # Plugin hooks (bundled with plugin)
+├── scripts/
+│   └── sync-shared-skills.sh        # Sync skills shared with python-skills
+├── .github/workflows/
+│   └── check-shared-skills.yml      # Fails if shared skills drift
 ├── contexts/
 │   ├── dev.md                       # Coding mode (write first, TDD)
 │   ├── research.md                  # Exploration mode (read before acting)

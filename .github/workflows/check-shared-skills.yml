@@ -1,0 +1,26 @@
+name: Check shared skills
+
+# Skills shared with python-skills must match their canonical copies there.
+# Runs on every change here, and weekly to catch edits made in python-skills.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 7 * * 1"   # Mondays 07:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint the sync script
+        run: shellcheck scripts/sync-shared-skills.sh
+
+      - name: Compare shared skills with python-skills
+        run: scripts/sync-shared-skills.sh --check

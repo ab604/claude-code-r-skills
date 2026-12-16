@@ -5,6 +5,8 @@ description: Reproducible project environments across Python and R — uv for Py
 
 # Project Environments
 
+*Maintained in [python-skills](https://github.com/ab604/python-skills); r-skills carries an identical copy, kept in sync automatically. Edit it in python-skills.*
+
 ## Why the Set-up Looks Like This
 
 Each language keeps the installer that is best at it: uv for Python, pak and
@@ -137,6 +139,30 @@ results/summary.parquet: scripts/02_summarise.py data/processed/fit.parquet
 clean:
 	rm -rf data/processed results
 ```
+
+### Alternative: Run Make Inside the Environment
+
+When recipes call many command-line tools by bare name (`samtools`, `bwa`, or
+reusable `.mk` modules), run Make itself inside pixi instead of prefixing every
+recipe, and make the Makefile refuse to run outside it:
+
+```makefile
+# At the top of the Makefile
+ifndef PIXI_PROJECT_ROOT
+$(error Run inside the pixi environment: pixi run make $(MAKECMDGOALS))
+endif
+
+results/bam/%.sorted.bam: data/raw/%.fastq.gz
+	bwa mem -t $(THREADS) $(GENOME) $< | samtools sort -o $@
+```
+
+```bash
+pixi run make -j 8 all     # every recipe sees the environment's tools
+make all                   # stops: "Run inside the pixi environment: ..."
+```
+
+pixi sets `PIXI_PROJECT_ROOT` in `pixi run` and `pixi shell`, which is what
+the guard checks.
 
 Conventions:
 
