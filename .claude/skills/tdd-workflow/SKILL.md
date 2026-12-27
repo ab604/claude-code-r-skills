@@ -243,7 +243,7 @@ expect_equal(x, y)              # With numeric tolerance
 expect_equal(x, y, tolerance = 0.001)
 expect_equal(x, y, ignore_attr = TRUE)
 expect_identical(x, y)          # Exact match required
-expect_all_equal(x)             # Every element equal (v3.3.0+)
+expect_all_equal(x, 1)          # Every element equals 1 (v3.3.0+)
 ```
 
 ### Conditions
@@ -275,7 +275,7 @@ expect_type(x, "double")
 expect_s3_class(x, "data.frame")
 expect_s4_class(x, "S4Class")
 expect_r6_class(x, "R6Class")
-expect_shape(matrix, c(2, 3))  # Matrix/array dimensions (v3.3.0+)
+expect_shape(m, dim = c(2, 3))  # Matrix/array dimensions (v3.3.0+)
 expect_length(x, 10)
 ```
 
