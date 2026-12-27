@@ -144,26 +144,27 @@ print.simple <- function(x, ...) cat("Simple:", x)
 ### Basic S3 Class
 
 ```r
-# Constructor
+# Constructor. Prefix the class with your package name: base R already has a
+# "person" class (utils::person), whose `$` and print methods would take over
 new_person <- function(name, age) {
   stopifnot(is.character(name), length(name) == 1)
   stopifnot(is.numeric(age), length(age) == 1)
 
   structure(
     list(name = name, age = age),
-    class = "person"
+    class = "mypkg_person"
   )
 }
 
 # Print method
-print.person <- function(x, ...) {
+print.mypkg_person <- function(x, ...) {
   cat("Person:", x$name, "(age", x$age, ")\n")
   invisible(x)
 }
 
 # Generic + method
 greet <- function(x) UseMethod("greet")
-greet.person <- function(x) {
+greet.mypkg_person <- function(x) {
   cat("Hello, my name is", x$name, "\n")
 }
 greet.default <- function(x) {
@@ -178,12 +179,12 @@ greet.default <- function(x) {
 new_employee <- function(name, age, company) {
   obj <- new_person(name, age)
   obj$company <- company
-  class(obj) <- c("employee", class(obj))
+  class(obj) <- c("mypkg_employee", class(obj))
   obj
 }
 
 # Method with inheritance
-print.employee <- function(x, ...) {
+print.mypkg_employee <- function(x, ...) {
   NextMethod()  # Call parent print method
   cat("Works at:", x$company, "\n")
   invisible(x)
@@ -283,7 +284,7 @@ method(combine, list(Person, class_character)) <- function(x, y) {
 
 ## Migration Strategy
 
-1. **S3 -> S7**: Incremental; S7 objects are also S3 objects, so existing S3 methods keep working
+1. **S3 -> S7**: Incremental. S7 objects work with S3 generics, but methods written for the old class need updating: the class name changes, and `$` becomes `@`
 2. **S4 -> S7**: More complex, evaluate if S4 features are actually needed
 3. **Base R -> vctrs**: For vector-like classes, significant benefits
 4. **Combining approaches**: S7 classes can use vctrs principles internally
@@ -293,7 +294,7 @@ method(combine, list(Person, class_character)) <- function(x, y) {
 ```r
 # Original S3
 new_person_s3 <- function(name, age) {
-  structure(list(name = name, age = age), class = "person")
+  structure(list(name = name, age = age), class = "mypkg_person")
 }
 
 # Migrated S7
@@ -304,8 +305,13 @@ Person <- new_class("Person",
   )
 )
 
-# S7 is backwards compatible with S3 generics
-# Existing S3 methods still work
+# S7 objects work with S3 generics such as print() and summary(), but the old
+# methods do not carry over: print.mypkg_person() is not called for a Person,
+# and x$name is an error. Rewrite each method with @
+method(print, Person) <- function(x, ...) {
+  cat("Person:", x@name, "(age", x@age, ")\n")
+  invisible(x)
+}
 ```
 
 ## When NOT to Use OOP

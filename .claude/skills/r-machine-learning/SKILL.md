@@ -27,6 +27,7 @@ library(ranger)
 
 # Utilities
 library(pROC)      # AUC
+library(caret)     # dummyVars() fails unless caret is attached
 library(slider)    # leakage-safe rolling features
 library(tidyverse)
 ```
@@ -76,7 +77,8 @@ fold_ids <- make_group_folds(data, "subject_id", "outcome", k = 5)
 ```
 
 `rsample::group_vfold_cv(data, group = subject_id, strata = ...)` is the
-tidymodels equivalent if you are already in that ecosystem.
+tidymodels equivalent if you are already in that ecosystem. Its `strata` must be
+constant within each subject, so compute a subject-level stratum first.
 
 ### Inner Validation Split for Early Stopping
 
@@ -311,7 +313,7 @@ coef(stack_cv, s = "lambda.min")  # a weight of 0 means that model adds nothing
 # Out-of-sample estimate for the stack itself (still mildly optimistic:
 # lambda was chosen on these same folds; use nested CV for a clean number)
 stack_oof <- stack_cv$fit.preval[, stack_cv$index["min", 1]]
-pROC::auc(oof$actual, stack_oof, quiet = TRUE)
+pROC::auc(oof$actual, stack_oof, levels = c(0, 1), direction = "<", quiet = TRUE)
 ```
 
 Ways to get the stack's performance wrong:
@@ -387,6 +389,11 @@ predictors (for example, outcome at t + 1). If the outcome is at t and
 
 ### Metrics
 
+Always give `pROC::auc()` `levels` and `direction`. By default it picks whichever
+direction gives the higher AUC, so a model that ranks cases backwards looks good
+and small folds are biased upwards: random predictions on 60 rows averaged 0.56,
+not 0.50.
+
 ```r
 calculate_metrics <- function(actual, predicted_prob, threshold = 0.5) {
   eps   <- 1e-15
@@ -396,7 +403,8 @@ calculate_metrics <- function(actual, predicted_prob, threshold = 0.5) {
   fn <- sum(pred == 0 & actual == 1); tn <- sum(pred == 0 & actual == 0)
 
   tibble(
-    auc       = as.numeric(pROC::auc(actual, predicted_prob, quiet = TRUE)),
+    auc       = as.numeric(pROC::auc(actual, predicted_prob, levels = c(0, 1),
+                                     direction = "<", quiet = TRUE)),
     brier     = mean((predicted_prob - actual)^2),
     logloss   = -mean(actual * log(p) + (1 - actual) * log(1 - p)),
     precision = tp / (tp + fp),
@@ -425,10 +433,15 @@ Report both, with the per-fold spread as the uncertainty:
 
 ```r
 per_fold <- oof |>
-  summarise(auc = as.numeric(pROC::auc(actual, xgb, quiet = TRUE)), .by = fold)
+  summarise(
+    auc = as.numeric(pROC::auc(actual, xgb, levels = c(0, 1), direction = "<",
+                               quiet = TRUE)),
+    .by = fold
+  )
 
 tibble(
-  pooled_auc = as.numeric(pROC::auc(oof$actual, oof$xgb, quiet = TRUE)),
+  pooled_auc = as.numeric(pROC::auc(oof$actual, oof$xgb, levels = c(0, 1),
+                                    direction = "<", quiet = TRUE)),
   fold_mean  = mean(per_fold$auc),
   fold_sd    = sd(per_fold$auc)
 )

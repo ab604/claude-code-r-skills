@@ -309,7 +309,7 @@ tests/
 │   ├── test-models.R          # Tests for R/models.R
 │   ├── test-output.R          # Tests for R/output.R
 │   ├── helper-fixtures.R      # Shared functions (sourced before tests)
-│   ├── setup-database.R       # Setup code (runs during R CMD check)
+│   ├── setup-database.R       # Setup code (runs before the tests)
 │   ├── helper-expectations.R  # Custom expectations
 │   └── fixtures/              # Static test data files
 │       ├── sample_input.csv
@@ -321,7 +321,7 @@ tests/
 
 - **`test-*.R`** - Actual test files (paired with source files)
 - **`helper-*.R`** - Shared utility functions, sourced before tests run
-- **`setup-*.R`** - Setup code that runs only during `R CMD check`
+- **`setup-*.R`** - Setup code that runs before every test run, but not with `load_all()`
 - **`fixtures/`** - Static test data, accessed via `test_path("fixtures/file")`
 
 Access fixtures:
@@ -381,9 +381,15 @@ test_that("calculate_ci handles NA values", {
   expect_false(any(is.na(result)))
 })
 
+test_that("calculate_ci of a single value is that value", {
+  # sample(5) draws from 1:5, so a naive bootstrap gets this wrong
+  expect_equal(calculate_ci(5), c(lower = 5, upper = 5))
+})
+
 test_that("calculate_ci validates inputs", {
   expect_error(calculate_ci("not numeric"), class = "validation_error")
   expect_error(calculate_ci(numeric(0)), class = "validation_error")
+  expect_error(calculate_ci(c(NA_real_, NA)), class = "validation_error")
   expect_error(calculate_ci(1:10, conf_level = 1.5), class = "validation_error")
 })
 ```
@@ -395,6 +401,7 @@ devtools::test()
 # ✖ calculate_ci returns correct structure
 # ✖ calculate_ci respects confidence level
 # ✖ calculate_ci handles NA values
+# ✖ calculate_ci of a single value is that value
 # ✖ calculate_ci validates inputs
 ```
 
@@ -411,22 +418,22 @@ devtools::test()
 #' @return Named numeric vector with lower and upper bounds
 #' @export
 calculate_ci <- function(x, conf_level = 0.95, n_boot = 1000) {
+  # Remove NA values first, so an all-NA input counts as empty
+  x <- x[!is.na(x)]
+
   # Validate inputs
   if (!is.numeric(x)) {
     cli::cli_abort("{.arg x} must be numeric", class = "validation_error")
   }
   if (length(x) == 0) {
-    cli::cli_abort("{.arg x} cannot be empty", class = "validation_error")
+    cli::cli_abort("{.arg x} has no non-missing values", class = "validation_error")
   }
   if (conf_level <= 0 || conf_level >= 1) {
     cli::cli_abort("{.arg conf_level} must be between 0 and 1", class = "validation_error")
   }
 
-  # Remove NA values
-  x <- x[!is.na(x)]
-
-  # Bootstrap
-  boot_means <- replicate(n_boot, mean(sample(x, replace = TRUE)))
+  # Bootstrap: sample positions, as sample(x) means 1:x when x is one number
+  boot_means <- replicate(n_boot, mean(x[sample.int(length(x), replace = TRUE)]))
 
   # Calculate quantiles
   alpha <- 1 - conf_level
@@ -444,6 +451,7 @@ devtools::test()
 # ✔ calculate_ci returns correct structure
 # ✔ calculate_ci respects confidence level
 # ✔ calculate_ci handles NA values
+# ✔ calculate_ci of a single value is that value
 # ✔ calculate_ci validates inputs
 ```
 
@@ -458,7 +466,7 @@ validate_ci_inputs <- function(x, conf_level) {
     cli::cli_abort("{.arg x} must be numeric", class = "validation_error")
   }
   if (length(x) == 0) {
-    cli::cli_abort("{.arg x} cannot be empty", class = "validation_error")
+    cli::cli_abort("{.arg x} has no non-missing values", class = "validation_error")
   }
   if (conf_level <= 0 || conf_level >= 1) {
     cli::cli_abort("{.arg conf_level} must be between 0 and 1", class = "validation_error")
@@ -466,10 +474,10 @@ validate_ci_inputs <- function(x, conf_level) {
 }
 
 calculate_ci <- function(x, conf_level = 0.95, n_boot = 1000) {
+  x <- x[!is.na(x)]
   validate_ci_inputs(x, conf_level)
 
-  x <- x[!is.na(x)]
-  boot_means <- replicate(n_boot, mean(sample(x, replace = TRUE)))
+  boot_means <- replicate(n_boot, mean(x[sample.int(length(x), replace = TRUE)]))
 
   alpha <- 1 - conf_level
   c(
@@ -741,13 +749,8 @@ pct <- covr::percent_coverage(cov)
 if (pct < 80) {
   stop("Coverage below 80%: ", round(pct, 1), "%")
 }
-
-# In testthat.R or as a coverage check
-covr::package_coverage(
-  type = "all",
-  line_coverage = 0.80,
-  function_coverage = 0.80
-)
+# package_coverage() has no threshold argument: line_coverage = 0.80 is
+# silently ignored, so keep the explicit check above
 ```
 
 ## Debugging & Development

@@ -64,17 +64,18 @@ packages are `bioconductor-<pkg>`.
 pixi init myproject -c conda-forge -c bioconda && cd myproject
 pixi add python=3.13 polars seaborn great_tables pyarrow   # conda names
 pixi add r-base r-brms r-dplyr r-arrow bioconductor-deseq2
-pixi add samtools macs3
+pixi add 'samtools>=1.21' macs3                            # without a floor: samtools 1.8
 pixi add --pypi stanli marginaleffects                     # PyPI-only packages
 pixi run --frozen python scripts/02_summarise.py
 ```
 
 Rules learned the hard way:
 
-- **Add packages with `pixi add`, never hand-write `"*"`.** `pixi add` writes
-  bounds (`>=0.3.3,<0.4`). With `samtools = "*"` the solver picked samtools 1.8
-  (2018) to keep newer shared libraries; requiring `>=1.21` cost two minor
-  library downgrades instead.
+- **Add packages with `pixi add`, never hand-write `"*"`, and check what it
+  picked.** `pixi add` writes bounds (`>=0.3.3,<0.4`) around the version the
+  solver chose, which can be very old: added after R and Bioconductor, plain
+  `samtools` gave 1.8 (2018), and `'samtools>=1.21'` gave 1.25 with nothing else
+  held back. Run `pixi list` and give a floor to any tool that looks old.
 - **One solve covers every language**, so the least up-to-date package sets
   shared versions. Bioconda's DESeq2 built for R 4.5 only, which held the whole
   environment at R 4.5 while CRAN was on 4.6. Check `pixi list r-base` after
@@ -85,8 +86,10 @@ Rules learned the hard way:
 ### Packages with No Conda Build
 
 Some packages exist only on CRAN-like repositories (for example stanli on
-R-universe). Install them with pak from a pixi task, at a pinned version, and
-make every R step depend on that task. pixi does not track them: they are not
+R-universe). Install them with pak from a pixi task, and make every R step
+depend on that task. R-universe keeps only the current version, and pak ignores
+a pin without saying so (`stanli@0.37.0` installed 0.45.0), so have the task check
+the version and stop if it has changed. pixi does not track them: they are not
 in `pixi.lock`, and they vanish whenever pixi recreates the environment.
 
 ```toml
@@ -97,7 +100,7 @@ r-jsonlite = ">=2.0"     # declare the extra's dependencies here so pak reuses t
 c-compiler = ">=1.9"     # extras build from source against conda's R
 
 [tasks]
-install-r-extras = """Rscript -e 'options(repos = c(stanli = "https://seantalts.r-universe.dev", CRAN = "https://cloud.r-project.org")); pak::pkg_install("stanli@0.37.0", upgrade = FALSE, ask = FALSE); stanli::stanli_install()'"""
+install-r-extras = """Rscript -e 'options(repos = c(stanli = "https://seantalts.r-universe.dev", CRAN = "https://cloud.r-project.org")); pak::pkg_install("stanli", upgrade = FALSE, ask = FALSE); stopifnot(packageVersion("stanli") == "0.45.0"); stanli::stanli_install()'"""
 ```
 
 Prebuilt Linux binaries from Posit Package Manager or R-universe target the

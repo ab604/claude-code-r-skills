@@ -33,11 +33,12 @@ profvis({
 # Don't optimize until you know where time is spent
 
 # 3. Benchmark alternatives for hot spots
+# mark() errors unless all results are equal, so return the same type from each
 library(bench)
 bench::mark(
   current = current_approach(data),
   vectorized = vectorized_approach(data),
-  parallel = map(data, in_parallel(\(x) func(x), func = func))
+  parallel = map_dbl(data, in_parallel(\(x) func(x), func = func))
 )
 
 # 4. Consider tool trade-offs based on bottleneck type
