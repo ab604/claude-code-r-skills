@@ -1,6 +1,6 @@
 ---
 name: r-performance
-description: R performance best practices including profiling, benchmarking, vctrs, and optimization strategies. Use when optimizing R code.
+description: "Making slow R code faster: profiling with profvis, benchmarking with bench, vectorising loops, parallel purrr, and data.table, duckplyr or vctrs. Use when R code is slow, runs out of memory, or must handle large data."
 ---
 
 # R Performance Best Practices
