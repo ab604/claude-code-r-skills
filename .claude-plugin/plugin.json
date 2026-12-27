@@ -1,6 +1,6 @@
 {
   "name": "r-skills",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Modern R development skills for Claude Code - tidyverse patterns, rlang metaprogramming, Bayesian inference, machine learning, performance optimization, and more",
   "author": {
     "name": "Claude Code R Skills"

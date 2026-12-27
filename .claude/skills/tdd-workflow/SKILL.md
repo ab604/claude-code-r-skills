@@ -1,6 +1,6 @@
 ---
 name: tdd-workflow
-description: Test-driven development workflow for R using testthat. Use when writing new features, fixing bugs, or refactoring code. Enforces test-first development with 80%+ coverage.
+description: "testthat testing for R: fixtures, snapshots, mocking, float tolerances, test-first development and coverage. Use when adding or changing R functions, fixing R bugs, or writing or reviewing tests."
 ---
 
 # Test-Driven Development Workflow for R
