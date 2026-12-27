@@ -49,8 +49,11 @@ fit <- cstan_model(code)$sample(data = stan_data, chains = 4, seed = 1)
 
 Limits to know (from the stanli README):
 
-- `optimize_model()` and `laplace_model()` always include the Jacobian;
-  CmdStan's penalized-MLE `optimize` default is not available
+- `optimize_model()` returns the penalized MLE by default, as CmdStan does
+  (`jacobian = FALSE`). Before stanli 0.36.0 it always included the Jacobian,
+  which changes the estimate of any constrained parameter, such as `sigma`:
+  check `packageVersion("stanli")`. `laplace_model()` defaults to
+  `jacobian = TRUE`
 - `pathfinder_model()` is single-path only
 - Standalone generated quantities over an earlier fit are not available
 - Approximations (ADVI, Pathfinder, Laplace) are not checked against the
