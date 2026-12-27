@@ -105,7 +105,9 @@ install-r-extras = """Rscript -e 'options(repos = c(stanli = "https://seantalts.
 
 Prebuilt Linux binaries from Posit Package Manager or R-universe target the
 system R, not conda's R, so extras build from source: keep `c-compiler` (and
-`cxx-compiler` if needed) in the environment.
+`cxx-compiler` if needed) in the environment. This can be slow: stanli
+0.45.0 now ships its C++ runtime as source, and was under a third built after 18
+minutes on a 16-core machine.
 
 ## Make as the Glue
 
