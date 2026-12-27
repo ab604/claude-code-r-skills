@@ -171,9 +171,12 @@ Store priors separately and define explicitly:
 priors <- c(
   prior(normal(0, 2), class = "Intercept"),
   prior(normal(0, 1), class = "b"),                    # Fixed effects
-  prior(exponential(1), class = "sd"),                 # Random effect SD
-  prior(lkj(2), class = "cor")                         # Correlation priors
+  prior(exponential(1), class = "sd")                  # Random effect SD
 )
+
+# Only for models with correlated effects, such as (1 + time | id): brm() stops
+# if a prior matches no parameter
+priors_slopes <- c(priors, prior(lkj(2), class = "cor"))
 
 # Get default priors for a formula
 get_prior(outcome ~ predictor + (1 | id), data = data, family = bernoulli())
@@ -330,6 +333,8 @@ cat(sprintf("P(|within| > |between|) = %.1f%%\n", 100 * prob_within_larger))
 
 ## Marginal Effects with marginaleffects
 
+For brms models marginaleffects also needs the `collapse` package installed.
+
 ### Average Marginal Effects (AME)
 
 ```r
@@ -364,9 +369,11 @@ as.data.frame(preds) |>
 ### Marginal Effect Plots
 
 ```r
+# condition = draws a smooth curve over a grid; by = would average at every
+# observed value, which is jagged for a continuous predictor
 plot_predictions(
   model,
-  by = "predictor_z",
+  condition = "predictor_z",
   type = "response",
   re_formula = NA
 ) +

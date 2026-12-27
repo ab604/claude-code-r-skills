@@ -156,22 +156,27 @@ validate_input <- function(x, call = rlang::caller_env()) {
 
 ```r
 # Custom error classes for programmatic handling
-my_error <- function(message, ..., call = rlang::caller_env()) {
+# Pass .envir on, or "{x}" in a message is looked up here and not in the caller
+my_error <- function(message, ..., call = rlang::caller_env(),
+                     .envir = parent.frame()) {
   cli::cli_abort(
     message,
     ...,
     class = "my_package_error",
-    call = call
+    call = call,
+    .envir = .envir
   )
 }
 
 # Specific error types
-validation_error <- function(message, ..., call = rlang::caller_env()) {
+validation_error <- function(message, ..., call = rlang::caller_env(),
+                             .envir = parent.frame()) {
   cli::cli_abort(
     message,
     ...,
     class = c("validation_error", "my_package_error"),
-    call = call
+    call = call,
+    .envir = .envir
   )
 }
 ```
@@ -224,7 +229,7 @@ compute_metrics <- function(data) { ... }
 ```r
 # Unit tests - individual functions
 test_that("function handles edge cases", {
-  expect_equal(my_func(c()), expected_empty_result)
+  expect_equal(my_func(numeric(0)), expected_empty_result)  # c() is NULL
   expect_error(my_func(NULL), class = "my_error_class")
 })
 
@@ -296,7 +301,7 @@ test_that("errors are informative", {
 #'
 #' @param data A data frame or tibble.
 #' @param vars <[`tidy-select`][dplyr::dplyr_tidy_select]> Columns to summarize.
-#' @param .by <[`data-masking`][dplyr::dplyr_data_masking]> Optional grouping variable.
+#' @param .by <[`tidy-select`][dplyr::dplyr_tidy_select]> Optional grouping variable.
 #'
 #' @return A tibble with summary statistics.
 #'

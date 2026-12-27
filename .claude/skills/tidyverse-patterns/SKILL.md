@@ -70,9 +70,13 @@ inner_join(x, y, by = join_by(id),
 left_join(transactions, companies, by = join_by(company == id),
   relationship = "many-to-one")
 
-# Ensure all rows from left match something in right
+# Error if any row on either side has no match
 inner_join(x, y, by = join_by(id),
   unmatched = "error")
+
+# Error only if a row on the left has no match
+inner_join(x, y, by = join_by(id),
+  unmatched = c("error", "drop"))
 
 # Prevent NA values from matching each other silently
 left_join(x, y, by = join_by(id),
