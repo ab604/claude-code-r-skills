@@ -25,7 +25,7 @@ either needing to know how the other works.
 
 ---
 
-*Version 1.3.2 | Last updated: 2026-12-27*
+*Version 1.3.3 | Last updated: 2026-12-27*
 
 A curated collection of skills and configurations for modern R use. The skills help any coding agent understand R best practices and generate idiomatic, high-quality R code. The rules, commands, agents and hooks are Claude Code configurations: the rules and commands help with efficient token usage and enforce constraints, and agents can perform specific tasks. Obviously you can fork and adapt any of these to your case-use.
 
